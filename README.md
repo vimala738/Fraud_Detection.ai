@@ -1,3 +1,7 @@
+## 🌐 Live Demo App
+👉 **[Click Here to Open Smart Financial Fraud Detection App](https://frauddetectionai-kfhnqhvgidlvkntb9xkpc6.streamlit.app/)**
+
+
 # 🛡️ Smart Financial Fraud Detection System
 
 A Machine Learning-powered web application built with **Python** and **Streamlit** to detect fraudulent financial transactions in real time.
