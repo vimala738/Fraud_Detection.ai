@@ -1,20 +1,9 @@
-"""
-Smart Financial Fraud Detection System
---------------------------------------
-Streamlit web app.
-
-Run with:  python -m streamlit run app.py
-"""
-
 import os
 import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-# ----------------------------------------------------------------------------
-# Config
-# ----------------------------------------------------------------------------
 MODEL_PATH = "fraud_model.pkl"
 SCALER_PATH = "scaler.pkl"
 FEATURES_PATH = "features.pkl"
@@ -25,26 +14,79 @@ st.set_page_config(
     page_title="Smart Financial Fraud Detection",
     page_icon="🛡️",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
+CSS_STYLE = """
+<style>
+@import url('https://googleapis.com');
 
-# ----------------------------------------------------------------------------
-# Loaders
-# ----------------------------------------------------------------------------
+h1, h2, h3,
+section[data-testid="stSidebar"] .stRadio label p,
+section[data-testid="stSidebar"] h1,
+section[data-testid="stSidebar"] h2 {
+    font-family: 'Poppins', sans-serif !important;
+}
+
+section[data-testid="stSidebar"] .stRadio label p {
+    font-weight: 600 !important;
+    font-size: 0.98rem !important;
+}
+
+.hero-banner {
+    background: linear-gradient(135deg, #090d16 0%, #172554 55%, #2e1065 100%);
+    padding: 2rem 2.2rem;
+    border-radius: 16px;
+    margin-bottom: 1.5rem;
+}
+
+.hero-thin {
+    font-family: 'Poppins', sans-serif !important;
+    font-weight: 200;
+    font-size: 1.8rem;
+    color: #e2e8f0;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+}
+
+.hero-thick {
+    font-family: 'Poppins', sans-serif !important;
+    font-weight: 800;
+    font-size: 2.4rem;
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #f472b6, #fb923c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.page-title-thin {
+    font-family: 'Poppins', sans-serif !important;
+    font-weight: 300;
+    font-size: 1.9rem;
+    color: #64748b;
+}
+
+.page-title-thick {
+    font-family: 'Poppins', sans-serif !important;
+    font-weight: 800;
+    font-size: 1.9rem;
+    background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+</style>
+"""
+st.markdown(CSS_STYLE, unsafe_allow_html=True)
+
+
 @st.cache_resource
 def load_bundle():
-    """Load trained model, scaler and feature list."""
     if not os.path.exists(MODEL_PATH):
         return None
-
     loaded_model = joblib.load(MODEL_PATH)
-
     if isinstance(loaded_model, dict):
         return loaded_model
-
     if not (os.path.exists(SCALER_PATH) and os.path.exists(FEATURES_PATH)):
         return None
-
     return {
         "model": loaded_model,
         "scaler": joblib.load(SCALER_PATH),
@@ -54,7 +96,6 @@ def load_bundle():
 
 @st.cache_data
 def load_dataset():
-    """Load the cleaned dataset first, or fallback to raw dataset."""
     if os.path.exists(CLEANED_DATA_PATH):
         return pd.read_csv(CLEANED_DATA_PATH)
     if os.path.exists(RAW_DATA_PATH):
@@ -62,47 +103,68 @@ def load_dataset():
     return None
 
 
-# ----------------------------------------------------------------------------
-# Prediction helpers
-# ----------------------------------------------------------------------------
-def preprocess(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
-    """Order columns and scale features the same way as in training."""
+def predict(df, bundle, threshold):
     scaler = bundle["scaler"]
     features = bundle["features"]
-    df_ordered = df[features].copy()
-
-    scaled_values = scaler.transform(df_ordered)
-    return pd.DataFrame(scaled_values, columns=features, index=df.index)
-
-
-def predict(df: pd.DataFrame, bundle: dict, threshold: float):
-    """Return fraud probability and label for each row."""
-    X = preprocess(df, bundle)
+    X = pd.DataFrame(scaler.transform(df[features]), columns=features, index=df.index)
     proba = bundle["model"].predict_proba(X)[:, 1]
     label = (proba >= threshold).astype(int)
     return proba, label
 
 
-def risk_level(p: float) -> str:
+def risk_level(p):
     if p >= 0.8:
-        return "🔴 High"
+        return "🔴 Critical Risk (Block Immediately)"
     if p >= 0.5:
-        return "🟠 Medium"
+        return "🟠 High Risk (Verify OTP)"
     if p >= 0.2:
-        return "🟡 Low"
-    return "🟢 Very Low"
+        return "🟡 Moderate Risk (Monitor)"
+    return "🟢 Low Risk (Safe)"
 
 
-# ----------------------------------------------------------------------------
-# Pages
-# ----------------------------------------------------------------------------
+def explain_transaction(data):
+    reasons = []
+    if data["ratio_to_median_purchase"] >= 3.0:
+        reasons.append(f"Spending is **{data['ratio_to_median_purchase']:.1f}x** higher than median purchase.")
+    if data["distance_from_home"] >= 50.0:
+        reasons.append(f"Occurred **{data['distance_from_home']:.1f} km** away from home.")
+    if data["distance_from_last_tx"] >= 20.0:
+        reasons.append(f"Occurred **{data['distance_from_last_tx']:.1f} km** from last transaction.")
+    if data["online_order"] == 1 and data["used_pin"] == 0:
+        reasons.append("**Online order** placed **without PIN**.")
+    if data["used_chip"] == 0:
+        reasons.append("Physical **EMV chip not used**.")
+    if data["hour_of_day"] in:
+        reasons.append(f"Late-night transaction (**{data['hour_of_day']}:00 hrs**).")
+    return reasons
+
+
+def generate_sample_csv():
+    cols = [
+        "amount", "hour_of_day", "distance_from_home",
+        "distance_from_last_tx", "ratio_to_median_purchase",
+        "used_chip", "used_pin", "online_order",
+    ]
+    rows = [
+        [120.50, 14, 5.2, 1.1, 0.85, 1, 1, 0],
+        [4500.00, 2, 85.4, 42.0, 6.50, 0, 0, 1],
+        [45.00, 10, 1.5, 0.5, 0.40, 1, 1, 0],
+        [8900.75, 3, 150.0, 60.2, 9.20, 0, 0, 1],
+        [230.00, 18, 12.0, 2.3, 1.10, 1, 0, 0],
+        [6200.20, 1, 110.5, 55.0, 7.80, 0, 0, 1],
+    ]
+    return pd.DataFrame(rows, columns=cols).to_csv(index=False).encode("utf-8")
+
+
 def page_home(df):
-    st.title("🛡️ Smart Financial Fraud Detection System")
-    st.write(
-        "This app uses a machine learning model to detect fraudulent "
-        "financial transactions. Use the sidebar to check a single "
-        "transaction, upload a batch file, or explore the dataset."
+    banner = (
+        '<div class="hero-banner">'
+        '<div class="hero-thin">Smart Financial</div>'
+        '<div class="hero-thick">FRAUD DETECTION SYSTEM</div>'
+        '<p style="color:#cbd5e1; margin-top:8px;">AI-Powered Real-Time Risk Scoring & Explainable Fraud Analytics</p>'
+        '</div>'
     )
+    st.markdown(banner, unsafe_allow_html=True)
 
     if df is None:
         st.warning("Dataset not found.")
@@ -113,69 +175,61 @@ def page_home(df):
 
     total = len(df)
     frauds = int(df[target_col].sum())
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Total Transactions", f"{total:,}")
-    c2.metric("Fraud Cases", f"{frauds:,}")
-    c3.metric("Fraud Rate", f"{frauds / total * 100:.3f}%")
-    c4.metric("Avg. Amount", f"${df[amount_col].mean():,.2f}")
+    fraud_amt = df[df[target_col] == 1][amount_col].sum()
 
-    st.subheader("Sample Data")
-    st.dataframe(df.head(10), width="stretch")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("💳 Total Transactions", f"{total:,}")
+    c2.metric("🚨 Fraud Cases", f"{frauds:,}")
+    c3.metric("📉 Fraud Rate", f"{frauds / total * 100:.2f}%")
+    c4.metric("💰 Fraud Volume", f"${fraud_amt:,.2f}")
+
+    st.divider()
+    st.subheader("📋 Recent Transaction Records")
+    st.dataframe(df.head(10), use_container_width=True)
 
 
 def page_single(bundle, df, threshold):
-    st.title("🔍 Single Transaction Check")
+    st.markdown(
+        '<span class="page-title-thin">Single Transaction </span>'
+        '<span class="page-title-thick">RISK ANALYZER</span>',
+        unsafe_allow_html=True,
+    )
 
     features = bundle["features"]
     target_col = "fraud" if (df is not None and "fraud" in df.columns) else "Class"
 
-    # Quick Sample Buttons if cleaned dataset has the matching columns
     if df is not None and all(f in df.columns for f in features):
         c1, c2, c3 = st.columns(3)
-        if c1.button("🎲 Load Random Normal"):
-            st.session_state["row"] = df[df[target_col] == 0].sample(1).iloc[0]
-        if c2.button("⚠️ Load Random Fraud"):
-            st.session_state["row"] = df[df[target_col] == 1].sample(1).iloc[0]
-        if c3.button("🧹 Clear / Reset"):
+        if c1.button("🎲 Load Normal Sample", use_container_width=True):
+            if (df[target_col] == 0).any():
+                st.session_state["row"] = df[df[target_col] == 0].sample(1).iloc[0]
+        if c2.button("⚠️ Load Fraud Sample", use_container_width=True):
+            if (df[target_col] == 1).any():
+                st.session_state["row"] = df[df[target_col] == 1].sample(1).iloc[0]
+        if c3.button("🧹 Reset Fields", use_container_width=True):
             st.session_state["row"] = None
 
     row = st.session_state.get("row")
 
-    def default(col, fallback=0.0):
+    def val(col, fallback=0.0):
         return float(row[col]) if (row is not None and col in row) else fallback
 
-    st.subheader("Enter Transaction Details")
+    st.divider()
     c1, c2 = st.columns(2)
-
-    amount = c1.number_input("Amount ($)", min_value=0.0, value=default("amount", 50.0))
-    hour_of_day = c2.slider("Hour of Day (0 - 23)", 0, 23, int(default("hour_of_day", 14)))
+    amount = c1.number_input("Amount ($)", min_value=0.0, value=val("amount", 120.0), step=10.0)
+    hour_of_day = c2.slider("Hour of Day (0 - 23)", 0, 23, int(val("hour_of_day", 14)))
 
     c3, c4, c5 = st.columns(3)
-    distance_from_home = c3.number_input(
-        "Distance from Home (km)", min_value=0.0, value=default("distance_from_home", 5.0)
-    )
-    distance_from_last_tx = c4.number_input(
-        "Distance from Last Transaction (km)", min_value=0.0, value=default("distance_from_last_tx", 1.0)
-    )
-    ratio_to_median_purchase = c5.number_input(
-        "Ratio to Median Purchase", min_value=0.0, value=default("ratio_to_median_purchase", 1.0)
-    )
+    distance_from_home = c3.number_input("Distance from Home (km)", min_value=0.0, value=val("distance_from_home", 5.0))
+    distance_from_last_tx = c4.number_input("Distance from Last Tx (km)", min_value=0.0, value=val("distance_from_last_tx", 1.0))
+    ratio_to_median_purchase = c5.number_input("Ratio to Median Purchase", min_value=0.0, value=val("ratio_to_median_purchase", 1.0))
 
     c6, c7, c8 = st.columns(3)
-    used_chip = c6.selectbox(
-        "Used Chip?", [1, 0], index=0 if int(default("used_chip", 1)) == 1 else 1,
-        format_func=lambda x: "Yes (1)" if x == 1 else "No (0)"
-    )
-    used_pin = c7.selectbox(
-        "Used PIN?", [1, 0], index=0 if int(default("used_pin", 0)) == 1 else 1,
-        format_func=lambda x: "Yes (1)" if x == 1 else "No (0)"
-    )
-    online_order = c8.selectbox(
-        "Online Order?", [1, 0], index=0 if int(default("online_order", 0)) == 1 else 1,
-        format_func=lambda x: "Yes (1)" if x == 1 else "No (0)"
-    )
+    used_chip = c6.selectbox("Used Chip?", [1, 0], index=0 if int(val("used_chip", 1)) == 1 else 1, format_func=lambda x: "Yes (1)" if x == 1 else "No (0)")
+    used_pin = c7.selectbox("Used PIN?", [1, 0], index=0 if int(val("used_pin", 1)) == 1 else 1, format_func=lambda x: "Yes (1)" if x == 1 else "No (0)")
+    online_order = c8.selectbox("Online Order?", [1, 0], index=0 if int(val("online_order", 0)) == 1 else 1, format_func=lambda x: "Yes (1)" if x == 1 else "No (0)")
 
-    if st.button("Analyze Transaction", type="primary"):
+    if st.button("🚀 Analyze Transaction", type="primary", use_container_width=True):
         data = {
             "amount": amount,
             "hour_of_day": hour_of_day,
@@ -186,63 +240,49 @@ def page_single(bundle, df, threshold):
             "used_pin": used_pin,
             "online_order": online_order,
         }
-        input_df = pd.DataFrame([data])
-
-        proba, label = predict(input_df, bundle, threshold)
+        proba, label = predict(pd.DataFrame([data]), bundle, threshold)
         p = float(proba[0])
+        reasons = explain_transaction(data)
 
         st.divider()
-        if label[0] == 1:
-            st.error(f"🚨 FRAUD DETECTED — probability {p:.2%}")
-        else:
-            st.success(f"✅ Transaction looks legitimate — fraud probability {p:.2%}")
+        left, right = st.columns([1.2, 1])
+        with left:
+            if int(label[0]) == 1:
+                st.error(f"### 🚨 FRAUD DETECTED! ({p:.1%} Risk)")
+            else:
+                st.success(f"### ✅ LEGITIMATE TRANSACTION ({p:.1%} Risk)")
+            st.write(f"**Status:** {risk_level(p)}")
+            st.progress(min(p, 1.0))
 
-        st.progress(min(p, 1.0))
-        st.write(f"**Risk level:** {risk_level(p)}")
+        with right:
+            st.markdown("#### 🧠 AI Risk Factors")
+            if reasons:
+                for r in reasons:
+                    st.markdown(f"- ⚠️ {r}")
+            else:
+                st.markdown("- ✅ Normal transaction behavior.")
 
 
 def page_batch(bundle, threshold):
-    st.title("📂 Batch Prediction")
+    st.markdown(
+        '<span class="page-title-thin">Batch Transaction </span>'
+        '<span class="page-title-thick">SCREENING</span>',
+        unsafe_allow_html=True,
+    )
     features = bundle["features"]
-    st.write(f"Upload a CSV with columns: `{', '.join(features)}`")
+
+    col1, col2 = st.columns([2, 1])
+    col1.write(f"Required columns: `{', '.join(features)}`")
+    col2.download_button(
+        "📥 Download Sample CSV to Test",
+        generate_sample_csv(),
+        file_name="sample_transactions.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
 
     file = st.file_uploader("Upload CSV", type=["csv"])
     if file is None:
         return
 
     data = pd.read_csv(file)
-    missing = [c for c in features if c not in data.columns]
-    if missing:
-        st.error(f"Missing columns: {', '.join(missing)}")
-        return
-
-    proba, label = predict(data[features], bundle, threshold)
-    result = data.copy()
-    result["Fraud_Probability"] = np.round(proba, 4)
-    result["Prediction"] = np.where(label == 1, "Fraud", "Legit")
-
-    n_fraud = int(label.sum())
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Transactions", f"{len(result):,}")
-    c2.metric("Flagged as Fraud", f"{n_fraud:,}")
-    c3.metric("Fraud %", f"{n_fraud / len(result) * 100:.2f}%")
-
-    st.subheader("Flagged Transactions")
-    st.dataframe(
-        result[result["Prediction"] == "Fraud"].sort_values(
-            "Fraud_Probability", ascending=False
-        ),
-        width="stretch",
-    )
-
-    st.download_button(
-        "⬇️ Download full results (CSV)",
-        result.to_csv(index=False).encode("utf-8"),
-        file_name="fraud_predictions.csv",
-        mime="text/csv",
-    )
-
-
-def page_insights(df):
-    st.title("📊 Data Insights")
-    if df is None:
