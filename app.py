@@ -419,6 +419,10 @@ TIPS = {
         "Avoid instant loan apps that ask for access to your contacts and gallery.",
         "தொடர்புகள் மற்றும் கேலரி அனுமதி கேட்கும் உடனடி கடன் செயலிகளை தவிர்க்கவும்.",
     ),
+    "🎥 'Digital arrest' calls": (
+        "No police or government agency arrests anyone over a phone or video call, or asks for money to settle a case. Hang up and call 1930.",
+        "எந்த காவல் துறையோ அரசு அமைப்போ தொலைபேசி அல்லது வீடியோ அழைப்பில் கைது செய்யாது, பணமும் கேட்காது. அழைப்பை துண்டித்து 1930 ஐ அழைக்கவும்.",
+    ),
     "📞 If you are cheated": (
         "If you are cheated online, call 1930, the national cyber crime helpline, immediately.",
         "ஆன்லைனில் மோசடி நடந்தால் உடனே 1930 என்ற சைபர் குற்ற உதவி எண்ணை அழைக்கவும்.",
@@ -875,14 +879,114 @@ def page_live(bundle, df, threshold):
     )
 
 
+HELPLINES = [
+    (
+        "📞 1930",
+        "National Cyber Crime Helpline",
+        "Report online financial fraud (UPI, card, net banking) as soon as it happens.",
+        "tel:1930",
+        "Call 1930",
+    ),
+    (
+        "🌐 cybercrime.gov.in",
+        "National Cyber Crime Reporting Portal",
+        "File a full online complaint for any cyber crime. Keep your screenshots ready.",
+        "https://cybercrime.gov.in",
+        "Open portal",
+    ),
+    (
+        "📵 Chakshu (Sanchar Saathi)",
+        "Report scam calls, SMS and WhatsApp",
+        "Run by the Department of Telecommunications. Report suspicious messages and calls you received.",
+        "https://sancharsaathi.gov.in/sfc/",
+        "Open Chakshu",
+    ),
+    (
+        "🏦 RBI helpline 14448",
+        "Complaints against banks",
+        "Guidance on bank complaints, weekdays 8 AM to 10 PM. Complaints are filed online at cms.rbi.org.in, not by phone.",
+        "https://cms.rbi.org.in",
+        "Open RBI complaint portal",
+    ),
+    (
+        "🚓 112",
+        "Emergency number",
+        "Use this if you feel threatened or in immediate danger.",
+        "tel:112",
+        "Call 112",
+    ),
+]
+
+HELP_VOICE_EN = (
+    "If you lost money to an online fraud, call one nine three zero immediately. "
+    "Then call your bank to block your card or UPI, and file a complaint at cybercrime dot gov dot in. "
+    "Do not delete any messages or screenshots."
+)
+HELP_VOICE_TA = (
+    "ஆன்லைன் மோசடியில் பணம் இழந்தால் உடனே 1930 எண்ணை அழைக்கவும். "
+    "பிறகு வங்கியை அழைத்து உங்கள் கார்டு அல்லது யூபிஐயை முடக்கவும். "
+    "சைபர் கிரைம் இணையதளத்தில் புகார் பதிவு செய்யவும். எந்த செய்தியையும் ஸ்கிரீன்ஷாட்டையும் அழிக்க வேண்டாம்."
+)
+
+
 def page_awareness():
     st.markdown(
-        '<span class="page-title-thin">Fraud </span>'
-        '<span class="page-title-thick">AWARENESS CORNER</span>',
+        '<span class="page-title-thin">Fraud Awareness & </span>'
+        '<span class="page-title-thick">HELPLINES</span>',
         unsafe_allow_html=True,
     )
-    st.caption("Simple safety tips. Press the button to listen in the language chosen in the sidebar.")
 
+    st.markdown(
+        '<div class="alert-fraud">🚨 Lost money to an online fraud? Call 1930 right now. Every minute counts.</div>',
+        unsafe_allow_html=True,
+    )
+    st.caption(
+        "1930 is India's national helpline for reporting financial cyber fraud. "
+        "Reporting quickly gives the police and your bank the best chance to stop the money from moving further."
+    )
+
+    cta1, cta2, cta3 = st.columns(3)
+    cta1.markdown("### [📞 Call 1930](tel:1930)")
+    cta2.link_button("🌐 File complaint online", "https://cybercrime.gov.in")
+    if cta3.button("🔊 Listen to emergency steps"):
+        speak(HELP_VOICE_EN, HELP_VOICE_TA, force=True)
+
+    st.divider()
+    st.subheader("📋 What to do in the first hour")
+    st.markdown(
+        "1. **Call 1930** and tell them your bank, the amount, the time and the transaction ID.\n"
+        "2. **Call your bank** and ask them to block your card, UPI and net banking. "
+        "Use the number printed on the back of your card or inside the official bank app, "
+        "not a number from a search result or from the scammer.\n"
+        "3. **Do not delete anything.** Keep SMS, call logs, screenshots, UPI IDs and phone numbers as evidence.\n"
+        "4. **File a complaint** at cybercrime.gov.in with the acknowledgement you got from 1930.\n"
+        "5. **Write to your bank** about the unauthorised transaction. If the bank does not reply "
+        "in 30 days or you are not satisfied, complain at cms.rbi.org.in (RBI Ombudsman, free)."
+    )
+
+    st.divider()
+    st.subheader("☎️ Important helplines and portals")
+    cols = st.columns(2)
+    for i, (number, name, desc, url, label) in enumerate(HELPLINES):
+        with cols[i % 2]:
+            st.markdown(
+                f'<div class="tx-card"><b>{number}</b><br>{name}<br><small>{desc}</small></div>',
+                unsafe_allow_html=True,
+            )
+            if url.startswith("tel:"):
+                st.markdown(f"[📞 {label}]({url})")
+            else:
+                st.link_button(f"🌐 {label}", url)
+
+    st.info(
+        "Always use official numbers. Fake bank helpline numbers often appear in Google results. "
+        "Check the number on your card, passbook or the bank's official app."
+    )
+    st.caption("Helpline details can change. Confirm them on cybercrime.gov.in, rbi.org.in and sancharsaathi.gov.in.")
+
+    st.divider()
+    st.subheader("🛡️ Know the common scams")
+    st.caption("Tap a tip, then press Listen to hear it in the language chosen in the sidebar.")
     for title, (en, ta) in TIPS.items():
         with st.expander(title):
             st.write(en)
