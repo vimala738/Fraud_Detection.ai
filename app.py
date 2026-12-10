@@ -134,7 +134,7 @@ def explain_transaction(data):
         reasons.append("**Online order** placed **without PIN**.")
     if data["used_chip"] == 0:
         reasons.append("Physical **EMV chip not used**.")
-    if data["hour_of_day"] in:
+    if data["hour_of_day"]  <= 4:
         reasons.append(f"Late-night transaction (**{data['hour_of_day']}:00 hrs**).")
     return reasons
 
@@ -286,3 +286,99 @@ def page_batch(bundle, threshold):
         return
 
     data = pd.read_csv(file)
+        missing = [c for c in features if c not in data.columns]
+    if missing:
+        st.error(f"Missing columns: {', '.join(missing)}")
+        return
+
+    proba, label = predict(data[features], bundle, threshold)
+    result = data.copy()
+    result["Fraud_Probability"] = np.round(proba, 4)
+    result["Risk_Level"] = [risk_level(p) for p in proba]
+    result["Prediction"] = np.where(label == 1, "🚨 Fraud", "✅ Legit")
+
+    n_fraud = int(label.sum())
+    saved = float(result[label == 1]["amount"].sum()) if "amount" in result.columns else 0.0
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("📄 Total Checked", f"{len(result):,}")
+    c2.metric("🚨 Fraud Flagged", f"{n_fraud:,}")
+    c3.metric("📊 Fraud Rate", f"{n_fraud / len(result) * 100:.1f}%")
+    c4.metric("💰 Fraud Prevented", f"${saved:,.2f}")
+
+    st.dataframe(result.sort_values("Fraud_Probability", ascending=False), use_container_width=True)
+    st.download_button(
+        "⬇️ Download Audit Report (CSV)",
+        result.to_csv(index=False).encode("utf-8"),
+        file_name="fraud_audit_report.csv",
+        mime="text/csv",
+        type="primary",
+    )
+
+
+def page_insights(df):
+    st.markdown(
+        '<span class="page-title-thin">Fraud Analytics & </span>'
+        '<span class="page-title-thick">DATA INSIGHTS</span>',
+        unsafe_allow_html=True,
+    )
+    if df is None:
+        st.warning("Dataset not found.")
+        return
+
+    target_col = "fraud" if "fraud" in df.columns else "Class"
+    amount_col = "amount" if "amount" in df.columns else "Amount"
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.subheader("⚖️ Fraud vs Legitimate Count")
+        st.bar_chart(df[target_col].map({0: "Legitimate", 1: "Fraud"}).value_counts())
+
+    with c2:
+        st.subheader("💵 Average Amount ($)")
+        st.bar_chart(df.groupby(df[target_col].map({0: "Legitimate", 1: "Fraud"}))[amount_col].mean())
+
+    if "hour_of_day" in df.columns:
+        st.subheader("🕒 Fraud Cases by Hour")
+        st.line_chart(df[df[target_col] == 1].groupby("hour_of_day").size())
+
+    st.subheader("🗂️ Dataset Explorer")
+    st.dataframe(df, use_container_width=True)
+
+
+def main():
+    bundle = load_bundle()
+    if bundle is None:
+        st.error("Model files not found!")
+        return
+
+    df = load_dataset()
+
+    st.sidebar.markdown(
+        '<span class="page-title-thin" style="font-size:1.4rem;">🛡️ FRAUD</span>'
+        '<span class="page-title-thick" style="font-size:1.4rem;">GUARD AI</span>',
+        unsafe_allow_html=True,
+    )
+    st.sidebar.caption("Smart Financial Security")
+
+    page = st.sidebar.radio(
+        "Navigate",
+        ["Home Overview", "Single Transaction", "Batch Prediction", "Data Insights"],
+    )
+
+    st.sidebar.divider()
+    threshold = st.sidebar.slider("🎚️ Fraud Threshold", 0.10, 0.95, 0.50, 0.05)
+    st.sidebar.caption("Developed by Vimala • ML & Streamlit")
+
+    if page == "Home Overview":
+        page_home(df)
+    elif page == "Single Transaction":
+        page_single(bundle, df, threshold)
+    elif page == "Batch Prediction":
+        page_batch(bundle, threshold)
+    elif page == "Data Insights":
+        page_insights(df)
+
+
+if __name__ == "__main__":
+    main()
