@@ -270,7 +270,7 @@ def page_single(bundle, df, threshold):
         }
         proba, label = predict(pd.DataFrame([data]), bundle, threshold)
         p = float(proba[0])
-              reasons = explain_transaction(data)
+        reasons = explain_transaction(data)
 
         st.divider()
         left, right = st.columns((1.2, 1))
