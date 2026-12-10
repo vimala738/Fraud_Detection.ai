@@ -286,7 +286,7 @@ def page_batch(bundle, threshold):
         return
 
     data = pd.read_csv(file)
-        missing = [c for c in features if c not in data.columns]
+    missing = [c for c in features if c not in data.columns]
     if missing:
         st.error(f"Missing columns: {', '.join(missing)}")
         return
