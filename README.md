@@ -2,6 +2,10 @@
 
 A machine learning web application that detects fraudulent credit card transactions in real time. Built with **Python**, **Scikit-learn**, and **Streamlit**.
 
+## 🌐 Live Demo
+
+👉 **[Click here to open the project](https://github.com/vimala738/Fraud_Detection.ai/tree/main)**
+
 ---
 
 ## 📌 Overview
