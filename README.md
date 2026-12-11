@@ -4,7 +4,7 @@ A machine learning web application that detects fraudulent credit card transacti
 
 ## 🌐 Live Demo
 
-👉 **[Click here to open the project](https://github.com/vimala738/Fraud_Detection.ai/tree/main)**
+👉 (https://github.com/vimala738/Fraud_Detection.ai/tree/main)
 
 ---
 
